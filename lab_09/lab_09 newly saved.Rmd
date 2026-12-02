@@ -1,0 +1,271 @@
+---
+title: "lab_09.Rmd"
+author: "Derek Willis"
+date: "2025-01-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## You will need
+
+- A Datawrapper account
+- Data in CSV files in the `data` folder
+
+## Load libraries and establish settings
+
+**Task** Create a codeblock and load appropriate packages and settings for this lab.
+
+```{r}
+
+#install.packages("tidytext")
+library(tidyverse)
+library(tidytext)
+library(janitor)
+library(lubridate)
+library(readr)
+```
+
+## Questions
+
+**Q1.** You want to explore the differences between the electoral performances of Dan Cox in 2022 and Larry Hogan in 2018. Except a map is probably not the best way to show that. Let's make a chart instead, and the type is up to you, but the goal is to clearly show the differences between the two.
+
+You MUST do the following things when answering this question: \* Load the md_gov_county.csv and md_gov_county_18.csv files from the data folder \* Join those dataframes, specifying the join column. \* Add columns to generate percentages for Cox and Hogan. \* Export that joined dataframe to a CSV file using `write_csv`. \* Using that exported CSV, make a chart with Datawrapper. What kind of chart is up to you, so experiment with a few kinds of charts to see what answers the question above in the clearest way. Your chart MUST: \* Have a title, description and source that tells readers about the data. The title and description should highlight the most newsworthy or important aspect. \* Easily readable labels and values \* Publish your chart \* Describe your thought process below - why you chose to make the chart you did - and add the URL of your chart.
+
+**A1.**
+
+```{r}
+# Load 2022 Maryland gubernatorial election data
+md_2022 <- read_csv("data/md_gov_county.csv")
+
+# Load 2018 Maryland gubernatorial election data
+md_2018 <- read_csv("data/md_gov_county_18.csv")
+
+# Examine the data
+glimpse(md_2022)
+glimpse(md_2018)
+
+# Check column names
+names(md_2022)
+names(md_2018)
+
+# Clean column names
+md_2022 <- md_2022 %>%
+  rename_with(tolower)
+
+md_2018 <- md_2018 %>%
+  rename_with(tolower)
+
+# Join the two datasets using county
+md_gov_joined <- md_2022 %>%
+  inner_join(md_2018, by = "county",
+             suffix = c("_2022", "_2018"))
+
+# View joined data
+View(md_gov_joined)
+
+# Calculate candidate vote percentages
+md_gov_joined <- md_gov_joined %>%
+  mutate(
+    cox_percentage =
+      (cox_votes / total_votes_2022) * 100,
+
+    hogan_percentage =
+      (hogan_votes / total_votes_2018) * 100
+  )
+
+# View results
+View(md_gov_joined)
+
+# Display percentages
+md_gov_joined %>%
+  select(county, cox_percentage, hogan_percentage)
+
+# Export joined dataframe
+write_csv(md_gov_joined,
+          "data/md_gov_comparison.csv")
+
+# Load the exported CSV
+comparison_data <- read_csv("data/md_gov_comparison.csv")
+
+# Select and reshape the data
+chart_data <- comparison_data %>%
+  select(county, cox_percentage, hogan_percentage) %>%
+  pivot_longer(
+    cols = c(cox_percentage, hogan_percentage),
+    names_to = "Candidate",
+    values_to = "Vote_Percentage"
+  ) %>%
+  mutate(
+    Candidate = recode(
+      Candidate,
+      cox_percentage = "Dan Cox (2022)",
+      hogan_percentage = "Larry Hogan (2018)"
+    ),
+    Vote_Percentage = round(Vote_Percentage, 1)
+  )
+
+# View final chart data
+View(chart_data)
+
+# Export chart-ready data
+write_csv(chart_data, "data/datawrapper_comparison.csv")
+```
+
+**Q2.** You're interested in seeing how the methods of voting have changed in Maryland since 2018. Using the `md_votes_by_type.csv` that has data from the top of the ticket (governor in 2018 and 2022, president in 2020), make a chart showing the percentage of votes cast in each category - early voting, election day and mail - over the three years. You'll need to make those percentages in R and then export the CSV using `write_csv`, then make the chart in Datawrapper. Have a title, description and source that tells readers about the data. The title and description should highlight the most newsworthy or important aspect.
+
+HINT: In Datawrapper's "Check and Describe" tab, you can click on a column to get the option of "hiding" it in any visualization.
+
+What do you think the story here is? Put the answer below along with the URL of your chart.
+
+**A2.**
+
+```{r}
+md_votes <- read_csv("data/md_votes_by_type.csv")
+
+# Examine the data
+View(md_votes)
+
+# Check column names and data types
+glimpse(md_votes)
+
+names(md_votes)
+
+md_votes_percent <- md_votes %>%
+  mutate(
+    total_votes = early_voting +
+      election_day +
+      mail
+  ) %>%
+  mutate(
+    early_percentage =
+      (early_voting / total_votes) * 100,
+    
+    election_day_percentage =
+      (election_day / total_votes) * 100,
+    
+    mail_percentage =
+      (mail / total_votes) * 100
+  )
+
+# Display percentages
+md_votes_percent %>%
+  select(year,
+         early_percentage,
+         election_day_percentage,
+         mail_percentage)
+
+# View the complete dataset
+View(md_votes_percent)
+
+# Export calculated voting percentages
+write_csv(
+  md_votes_percent,
+  "data/md_votes_percent.csv"
+)
+
+
+# Prepare chart data
+chart_data <- md_votes_percent %>%
+  select(
+    year,
+    early_percentage,
+    election_day_percentage,
+    mail_percentage
+  ) %>%
+  rename(
+    `Early Voting` = early_percentage,
+    `Election Day` = election_day_percentage,
+    `Mail Voting` = mail_percentage
+  ) %>%
+  mutate(
+    across(
+      c(`Early Voting`, `Election Day`, `Mail Voting`),
+      ~ round(.x, 1)
+    )
+  )
+
+# View chart data
+View(chart_data)
+
+# Export final chart data
+write_csv(
+  chart_data,
+  "data/datawrapper_voting_methods.csv"
+)
+```
+
+**Q3.** You want to know more about the geography of 911 overdose calls in Montgomery County, Maryland, in 2022. To do that, you'll make a choropleth map in Datawrapper. You will need to:
+
+- Read the file into R and create columns for the number of calls in each zip code and the percentage of all calls that number represents and then export that CSV to use in your map.
+- Search for Maryland zip codes (use the 2020 zip codes) as the base map.
+- Upload the CSV file.
+- Change the tooltip to show both the number and the percentage (you can put them side by side or put one under the other). Make sure to properly format both numbers to make them readable.
+- Add labels to your map that locate prominent places in the county.
+- Have a title, description and source that tells readers about the data. The title and description should highlight the most newsworthy or important aspect.
+- Make any other changes to data that helps you make a more accurate map.
+
+What do you think the story here is, and what would you want to know more about? Put the answer below along with the URL of your map.
+
+**A3.**
+
+```{r}
+# Reading overdose calls data
+overdose <- read_csv("data/montgomery_2022_overdoses.csv")
+
+# Examine the dataset
+View(overdose)
+
+# Check column names
+names(overdose)
+
+# Examine data types
+glimpse(overdose)
+
+
+# Count overdose calls by ZIP code
+overdose_zip <- overdose %>%
+  filter(!is.na(zip_code)) %>%
+  group_by(zip_code) %>%
+  summarise(
+    total_calls = n(),
+    .groups = "drop"
+  )
+
+
+# Calculate percentage of total calls
+overdose_zip <- overdose_zip %>%
+  mutate(
+    total_county_calls = sum(total_calls),
+    call_percentage =
+      (total_calls / total_county_calls) * 100
+  )
+
+# Round percentages
+overdose_zip <- overdose_zip %>%
+  mutate(
+    call_percentage = round(call_percentage, 2)
+  )
+
+# View results
+View(overdose_zip)
+
+overdose_zip <- overdose_zip %>%
+  mutate(
+    zip_code = str_pad(
+      as.character(zip_code),
+      width = 5,
+      side = "left",
+      pad = "0"
+    )
+  )
+
+# Export overdose calls by ZIP code
+write_csv(
+  overdose_zip,
+  "data/montgomery_2022_overdoses.csv"
+)
+
+```
