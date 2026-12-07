@@ -1,0 +1,139 @@
+---
+title: "lab_12"
+author: "Derek Willis"
+date: "2025-01-16"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## You will need
+
+- tidytext and our usual libraries
+
+## Load libraries and establish settings
+
+**Task** Create a codeblock and load appropriate packages and settings for this lab.
+
+```{r}
+library(tidyverse)
+library(tidytext)
+library(janitor)
+library(lubridate)
+library(rvest)
+```
+
+## Questions
+
+**Q1.** You've been assigned to report a story about the leading reasons that Maryland attorneys get sanctioned by the state for misconduct. The state [publishes lists of sanctions](https://www.courts.state.md.us/attygrievance/sanctions) that contain a short text description about the situation. Load the CSV file in the data folder containing records from fiscal year 2011 onwards. Make a list of unique words from the text column, then following the example in the pre_lab, remove common "stop words" from that list and create a list of the top 10 words containing the percentage of occurrences each word represents. What's the leading word in that answer and, broadly, what do you think the top 10 words describe?
+
+**A1.**
+
+```{r}
+md_attorney_sanctions <- read_csv("data/md_attorney_sanctions.csv")
+
+# Create a list of unique words from the text column
+unique_words <- md_attorney_sanctions %>%
+  select(text) %>%
+  unnest_tokens(word, text) %>%
+  distinct(word)
+
+# Remove common stop words
+clean_words <- unique_words %>%
+  anti_join(stop_words, by = "word")
+
+# Count word occurrences and calculate percentages
+top_10_words <- md_attorney_sanctions %>%
+  select(text) %>%
+  unnest_tokens(word, text) %>%
+  anti_join(stop_words, by = "word") %>%
+  count(word, sort = TRUE) %>%
+  mutate(percentage = n / sum(n) * 100) %>%
+  slice_max(n, n = 10)
+
+# Display the top 10 words
+print(top_10_words)
+
+
+
+```
+
+**Q2.** Let's move beyond single words to phrases. Make a list of the top 10 three-word phrases, called trigrams, based on the example from the pre_lab (you'll need to modify the example code to do this). What's the top trigram and how often does it appear? What does that phrase mean in legal terms?
+
+**A2.**
+
+```{r}
+trigrams <- md_attorney_sanctions %>%
+  select(text) %>%
+  unnest_tokens(trigram, text,
+                token = "ngrams", n = 3)
+
+# Remove trigrams containing stop words
+trigrams_clean <- trigrams %>%
+  separate(trigram, into = c("word1", "word2", "word3"),
+           sep = " ") %>%
+  filter(
+    !word1 %in% stop_words$word,
+    !word2 %in% stop_words$word,
+    !word3 %in% stop_words$word
+  ) %>%
+  unite(trigram, word1, word2, word3, sep = " ")
+
+# Count trigrams and find the top 10
+top_10_trigrams <- trigrams_clean %>%
+  count(trigram, sort = TRUE) %>%
+  slice_max(n, n = 10)
+
+# Display results
+print(top_10_trigrams)
+
+
+```
+
+**Q3.** Let's drop back down to more traditional text analysis - take the top trigram from Q2 and write code to see how many times it occurs in the text column in each fiscal year. What do you think the answer produced by your code suggests? What else could you do to try and clarify the most important reasons attorneys get sanctioned?
+
+**A3.**
+
+```{r}
+
+names(md_attorney_sanctions)
+
+# Clean text and tokenize into trigrams
+trigrams <- md_attorney_sanctions %>%
+  select(fiscal_year, text) %>%
+  filter(!is.na(text)) %>%
+  unnest_tokens(trigram, text, token = "ngrams", n = 3)
+
+# Find the top trigram (Question 2)
+top_trigram <- trigrams %>%
+  count(trigram, sort = TRUE) %>%
+  slice_max(n, n = 1, with_ties = FALSE) %>%
+  pull(trigram)
+
+# Display the top trigram
+print(top_trigram)
+
+# Count occurrences of the top trigram by fiscal year
+trigram_by_year <- trigrams %>%
+  filter(trigram == top_trigram) %>%
+  count(fiscal_year, name = "trigram_count") %>%
+  arrange(fiscal_year)
+
+# Display results
+print(trigram_by_year)
+
+# Create a bar chart
+ggplot(trigram_by_year,
+       aes(x = factor(fiscal_year),
+           y = trigram_count)) +
+  geom_col(fill = "steelblue") +
+  labs(
+    title = paste("Occurrences of Top Trigram:", top_trigram),
+    x = "Fiscal Year",
+    y = "Number of Occurrences"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
