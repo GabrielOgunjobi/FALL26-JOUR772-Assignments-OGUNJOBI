@@ -12,12 +12,11 @@ knitr::opts_chunk$set(echo = TRUE)
 ## TASK: Load libraries
 
 ```{r}
-# Turn off scientific notation
-options(scipen=999)
+library(tidyverse)
+library(janitor)
 
-# Load the tidyverse
-
-# Load janitor
+packages <- c("tidyverse", "janitor")
+missing_packages <- packages[!packages %in% rownames(installed.packages())]
 ```
 
 ## TASK: Load data and clean up the column names
@@ -28,7 +27,7 @@ Load the two datasets we worked with in the pre_lab that are in the data folder:
 payments <- read_csv("data/State_of_Maryland_Payments_Data__FY2008_to_FY2024.csv")
 
 cleaned_payments <-payments|>
-clean_names() 
+  clean_names() 
 cleaned_payments
 
 library(janitor)
@@ -52,13 +51,10 @@ A1:
 
 ```{r}
 
-
-
-
-
-cleaned_md_grants_loans -> pg_schools|>
-str_detect(grantee,'Prince George' & 'Princes'))
+pg_schools <- payments|>
   
+filter(str_detect(`Vendor Name`, "Prince George's"))
+
 
 ```
 

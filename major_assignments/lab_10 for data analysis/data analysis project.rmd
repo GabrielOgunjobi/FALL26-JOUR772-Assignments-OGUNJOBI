@@ -62,9 +62,47 @@ glimpse(airline_reporting)
 
 ```{r}
 
+delay_rates <- iata_code_reporting_airline %>%
+  filter(!is.na(arr_delay)) %>%
+  left_join(airlines, by = "carrier") %>%
+  group_by(carrier, name) %>%
+  summarise(
+    total_flights = n(),
+    delayed_flights = sum(arr_delay >= 15),
+    delay_rate = delayed_flights / total_flights,
+    avg_delay_mins = mean(arr_delay[arr_delay >= 15]),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(delay_rate))
+
+# View top airlines by delay rate
+print(delay_rates)
 ```
 
 ```         
+QUESTION: What airlines have the highest rates for late or delayed flights?
+```
+
+```{r}
+#HOW DO I find two delays - departure and arrivals?
+
+delay_rates <- airline_reporting |>
+  mutate(delays = case_when(dep_delay_minutes > 15 ~ "DELAYED", arr_delay_minutes > 15 ~ "DELAYED", .default = "ON TIME")
+  
+    left_join(airline_reporting, by = "carrier")
+  group_by(carrier, name)
+  summarise(
+    total_flights = n(),
+    delayed_flights = sum(arr_delay >= 15),
+    delay_rate = delayed_flights / total_flights,
+    avg_delay_mins = mean(arr_delay[arr_delay >= 15]),
+    .groups = "drop"
+  )
+  arrange(desc(delay_rate))
+
+print(delay_rates)
+
+iata_code_reporting_airline
 ```
 
 THE END....

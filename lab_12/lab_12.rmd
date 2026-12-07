@@ -102,38 +102,38 @@ names(md_attorney_sanctions)
 
 # Clean text and tokenize into trigrams
 trigrams <- md_attorney_sanctions %>%
-  select(fiscal_year, text) %>%
-  filter(!is.na(text)) %>%
-  unnest_tokens(trigram, text, token = "ngrams", n = 3)
+select(fiscal_year, text) %>%
+filter(!is.na(text)) %>%
+unnest_tokens(trigram, text, token = "ngrams", n = 3)
 
 # Find the top trigram (Question 2)
 top_trigram <- trigrams %>%
-  count(trigram, sort = TRUE) %>%
-  slice_max(n, n = 1, with_ties = FALSE) %>%
-  pull(trigram)
+count(trigram, sort = TRUE) %>%
+slice_max(n, n = 1, with_ties = FALSE) %>%
+pull(trigram)
 
 # Display the top trigram
 print(top_trigram)
 
 # Count occurrences of the top trigram by fiscal year
 trigram_by_year <- trigrams %>%
-  filter(trigram == top_trigram) %>%
-  count(fiscal_year, name = "trigram_count") %>%
-  arrange(fiscal_year)
+filter(trigram == top_trigram) %>%
+count(fiscal_year, name = "trigram_count") %>%
+arrange(fiscal_year)
 
 # Display results
 print(trigram_by_year)
 
 # Create a bar chart
 ggplot(trigram_by_year,
-       aes(x = factor(fiscal_year),
-           y = trigram_count)) +
-  geom_col(fill = "steelblue") +
-  labs(
-    title = paste("Occurrences of Top Trigram:", top_trigram),
-    x = "Fiscal Year",
-    y = "Number of Occurrences"
-  ) +
-  theme_minimal() +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+aes(x = factor(fiscal_year),
+y = trigram_count)) +
+geom_col(fill = "steelblue") +
+labs(
+title = paste("Occurrences of Top Trigram:", top_trigram),
+x = "Fiscal Year",
+y = "Number of Occurrences"
+) +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 45, hjust = 1))
 ```
