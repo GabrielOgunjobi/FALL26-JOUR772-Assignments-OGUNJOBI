@@ -14,6 +14,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```{r}
 library(tidyverse)
 library(janitor)
+library(tidytext)
 
 packages <- c("tidyverse", "janitor")
 missing_packages <- packages[!packages %in% rownames(installed.packages())]
@@ -51,9 +52,17 @@ A1:
 
 ```{r}
 
-pg_schools <- payments|>
-  
-filter(str_detect(`Vendor Name`, "Prince George's"))
+unique(payments$vendor_name)
+
+unique(payments$vendor_name[str_detect(
+  payments$vendor_name,
+  regex("Prince George|PG County|PGCPS|School", ignore_case = TRUE)
+)])
+
+nrow(pg_schools)
+
+
+
 
 
 ```
@@ -64,12 +73,17 @@ A2:
 
 ```{r}
 
+pg_schools %>%
+  group_by(fiscal_year) %>%
+  summarise(total_payments = sum(amount, na.rm = TRUE)) %>%
+  arrange(desc(total_payments))
 
-pg_schools <- md_grants_loans|>
-  group_by(`Fiscal Year`) |> 
-  summarize(count = n()) |> 
-  arrange(`Fiscal Year`)|>
-  arrange(desc(count))
+pg_schools %>%
+  group_by(fiscal_year) %>%
+  summarise(total_payments = sum(amount, na.rm = TRUE)) %>%
+  slice_max(total_payments, n = 1)
+
+
 ```
 
 Q3. You're interested in examining the vendors paid for capital projects at the University of Maryland. Search the payments data to find those payments, then write code to produce a list of each vendor and the total amount it received.
@@ -79,14 +93,39 @@ Look carefully at that list - what cleaning will it require to ensure that you h
 A3.
 
 ```{r}
+unique(payments$agency_name)
+unique(payments$vendor_name)
+unique(payments$program_name)
+
+umd_capital <- payments %>%
+  filter(
+    str_detect(agency_name, regex("University of Maryland")),
+    str_detect(program_name, regex("capital"))
+  )
+
+umd_capital %>%
+  group_by(vendor_name) %>%
+  summarise(total_paid = sum(amount, na.rm = TRUE)) %>%
+  arrange(desc(total_paid))
+
 
 ```
 
 Q4: You want to understand how much state grant money went to stem cell research projects each fiscal year. Search the data to find grants that fit that description. Once you find which column(s) contain the information you want, your code should find just the grants for stem cell research in a single filter. Then calculate the total amount of money for each fiscal year. Write a sentence summarizing how stem cell research funding has changed over time.
 
-A4:
+A4
 
 ```{r}
+
+library(tidyverse)
+
+stem_cell_funding <- cleaned_md_grants_loans %>%
+  filter(str_detect(str_to_lower(project_description), "stem cell")) %>%
+  group_by(fiscal_year) %>%
+  summarise(total_funding = sum(amount, na.rm = TRUE))
+
+stem_cell_funding
+
 ```
 
 Q5: Using the Maryland grants and loan data, find records where the zip code is the one where the University of Maryland-College Park is located in and produce a list of grantees from that zip code, along with the total amount they received. Write a paragraph explaining how many grantees are there, what you would need to do to clean the results so that you had one record per grantee and which grantees are most interesting to you?
@@ -94,4 +133,17 @@ Q5: Using the Maryland grants and loan data, find records where the zip code is 
 A5:
 
 ```{r}
+
+college_park_grants <-  cleaned_md_grants_loans %>%
+  filter(zip_code == 20742) %>%
+  group_by(grantee_name) %>%
+  summarise(
+    total_received = sum(amount, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_received))
+
+college_park_grants
+
+nrow(college_park_grants)
 ```
