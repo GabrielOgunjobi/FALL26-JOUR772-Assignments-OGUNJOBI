@@ -17,6 +17,7 @@ knitr::opts_chunk$set(echo = TRUE)
 library(janitor)
 library(lubridate)
 library(tidyverse)
+library(tidytext)
 ```
 
 ## Getting Started
@@ -27,7 +28,8 @@ This week we'll be combining and joining data to make it more useful and to ask 
 
 ```{r}
 # load and combine the call data from those three counties
-cecil_911 <- read_csv("data/cecil_911.csv")
+cecil_911 <- read_csv("data/cecil_911.csv")|>
+  clean_names() |>
 carroll_911 <- read.csv("data/carroll_911.csv")|>
   clean_names() |>
   mutate(date=ymd(date))
@@ -55,11 +57,23 @@ Q1. Let's start with our data from Allegany, Cecil and Carroll counties. Write c
 A1.
 
 ```{r}
-    
-all_counties <- bind_rows(list(allegany_911, cecil_911, carroll_911))
   
-  View(all_counties)
+# Load Baltimore City 911 data
+baltimore_911 <- read_csv("data/baltimore_911.csv")
 
+# Load ZCTA demographic data
+zcta_demo <- read_csv("data/maryland_zcta.csv")
+
+# Convert ZIP codes to character in both dataframes
+baltimore_911 <- baltimore_911 %>%
+mutate(zip_code = as.character(zip_code))
+
+# Join demographic data to Baltimore 911 data
+baltimore_911_demo <- baltimore_911 %>%
+left_join(maryland_zcta, by = "zip_code")
+
+# View the joined dataframe
+head(baltimore_911)
 ```
 
 Q2. In your combined dataframe that you used in A1, add a column for the month of each call, then write code to show the total number of calls per county and month. Are there any outliers or noteworthy results? Describe the general pattern of the results.
@@ -69,8 +83,45 @@ Then calculate the most calls per county and location. Which location had the mo
 A2.
 
 ```{r}
-combined_911 |>
-  mutate
+# Add a month column
+all_counties <- baltimore_911 %>%
+  mutate(month = month(callDate, label = TRUE))
+
+# Calculate total calls per county and month
+calls_by_county_month <- baltimore_911new %>%
+  group_by(county, month) %>%
+  summarise(total_calls = n(), .groups = "drop")
+
+# Display results
+print(calls_by_county_month)
+
+ggplot(calls_by_county_month,
+       aes(x = month, y = total_calls, color = county, group = county)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "Baltimore 911 Calls by County and Month",
+    x = "Month",
+    y = "Total Number of Calls",
+    color = "County"
+  ) +
+  theme_minimal()
+
+# Total calls by county and location
+calls_by_location <- baltimore_911 %>%
+  group_by(county, location) %>%
+  summarise(total_calls = n(), .groups = "drop") %>%
+  arrange(desc(total_calls))
+
+# Display the top 10 locations
+head(calls_by_location, 10)
+
+# Identify the location with the highest number of calls
+most_calls_location <- calls_by_location %>%
+  slice_max(total_calls, n = 1)
+
+print(most_calls_location)
+
 ```
 
 Q3. Let's turn to the Baltimore City data. You're interested in exploring calls in zip codes with a high percentage of children under 18. Write code to isolate calls in zip codes where the percentage of under 18 population is at least 75% and then show the zip code and population and how many calls occurred in each of those zip codes.
@@ -84,11 +135,126 @@ Which zip code has the highest rate of calls per 1,000 people? Find the neighbor
 A3.
 
 ```{r}
+high_child_zips <- baltimore_911 %>%
+  filter(percent_under_18 >= 75)
+
+# Count calls and show population by ZIP code
+zip_call_summary <- high_child_zips %>%
+  group_by(zip_code) %>%
+  summarise(
+    population = first(population),
+    total_calls = n(),
+    .groups = "drop"
+  )
+
+print(zip_call_summary)
+
+names(baltimore_911)
+
+zip_call_summary <- zip_call_summary %>%
+  mutate(
+    calls_per_1000 = (total_calls / population) * 1000
+  ) %>%
+  arrange(desc(calls_per_1000))
+
+print(zip_call_summary)
+
+
+highest_rate_zip <- zip_call_summary %>%
+  slice_max(calls_per_1000, n = 1)
+
+print(highest_rate_zip)
+
+# Get the ZIP code with the highest rate
+top_zip <- highest_rate_zip$zip_code[1]
+
+# Find neighborhoods in that ZIP code
+neighborhoods <- baltimore_911 %>%
+  filter(zip_code == top_zip) %>%
+  distinct(neighborhood)
+
+print(neighborhoods)
+
+neighborhood_calls <- baltimore_911 %>%
+  filter(zip_code == top_zip) %>%
+  group_by(neighborhood) %>%
+  summarise(
+    total_calls = n(),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(total_calls))
+
+print(neighborhood_calls)
+
+
+install.packages("zipcodeR")
+library(zipcodeR)
+
+zip_locations <- search_zipcode(zip_call_summary$zip_code)
+
+print(zip_locations)
+
+
 ```
 
 Q4. Choose your own adventure: I want you to come up with a question you could ask of the Baltimore City data that combines both the calls and the demographic information. You must use both demographics and the overdose call data in your work.
 
-A4:
+A4: **Does Baltimore even have cities with higher percentages of residents living below the poverty line. And if so, do they experience more overdose-related 911 calls?**
 
 ```{r}
+
+# Filter for overdose-related 911 calls
+overdose_calls <- baltimore_911 %>%
+  filter(str_detect(tolower(description), "overdose"))
+
+# Summarize overdose calls by ZIP code
+overdose_summary <- overdose_calls %>%
+  group_by(zip_code) %>%
+  summarise(
+    total_overdose_calls = n(),
+    .groups = "drop"
+  )
+
+# Get demographic information by ZIP code
+demographics <- baltimore_911 %>%
+  group_by(zip_code) %>%
+  summarise(
+    population = first(population),
+    poverty_percentage = first(poverty_percentage),
+    .groups = "drop"
+  )
+
+# Join overdose calls with demographic information
+overdose_demographics <- overdose_summary %>%
+  left_join(demographics, by = "zip_code")
+
+# Calculate overdose calls per 1,000 residents
+overdose_demographics <- overdose_demographics %>%
+  mutate(
+    overdose_rate = (total_overdose_calls / population) * 1000
+  ) %>%
+  arrange(desc(overdose_rate))
+
+# Display results
+print(overdose_demographics)
+
+ggplot(overdose_demographics,
+       aes(x = poverty_percentage,
+           y = overdose_rate)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", color = "red") +
+  labs(
+    title = "Poverty and Overdose 911 Calls in Baltimore",
+    x = "Percentage of Population Below Poverty Line",
+    y = "Overdose Calls per 1,000 Residents"
+  ) +
+  theme_minimal()
+
+cor(
+  overdose_demographics$poverty_percentage,
+  overdose_demographics$overdose_rate,
+  use = "complete.obs"
+)
+
+
 ```
